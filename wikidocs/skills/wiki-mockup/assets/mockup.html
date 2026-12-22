@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCR-000 화면 이름 · 시안</title>
+<style>
+  /* 시안 공통 모양. 모든 화면 시안이 같아 보이도록 이 부분은 고치지 않는다. */
+  :root { --ink: #222; --sub: #666; --line: #9a9a9a; --soft: #e6e6e6; --bg: #f4f4f4; --paper: #fff;
+          --note: #7a5200; --note-bg: #fff4d6; --err: #a12020; --ok: #1d6b3a; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 15px/1.5 system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: var(--ink); background: var(--bg); }
+
+  /* 맨 위 띠: 어느 문서의 시안인지, 언제 만들었는지 */
+  .wf-banner { background: #333; color: #fff; padding: 8px 16px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+  .wf-banner b { font-size: 14px; }
+  .wf-banner span { opacity: .8; }
+
+  /* 상태 고르기: 동작 표의 경우(정상, 오류, 빈 목록 …)를 하나씩 본다 */
+  .wf-states { padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-bottom: 1px solid var(--soft); background: var(--paper); font-size: 13px; }
+  .wf-states button { font: inherit; padding: 3px 10px; border: 1px solid var(--line); background: var(--paper); border-radius: 999px; cursor: pointer; }
+  .wf-states button.on { background: #333; color: #fff; border-color: #333; }
+
+  /* 화면 틀. 모바일은 wf-screen, PC는 wf-screen wf-wide */
+  .wf-screen { max-width: 420px; margin: 24px auto; background: var(--paper); border: 1px solid var(--line); padding: 20px; }
+  .wf-screen.wf-wide { max-width: 1100px; }
+  .wf-screen h1 { font-size: 20px; margin: 0 0 16px; }
+
+  /* 영역: 항목 표의 '영역' 칸 하나 */
+  .wf-area { border: 1px dashed var(--line); padding: 14px; margin: 0 0 14px; position: relative; }
+  .wf-area > .wf-area-name { position: absolute; top: -10px; left: 10px; background: var(--paper); padding: 0 6px; font-size: 12px; color: var(--sub); }
+  .wf-cols { display: flex; gap: 14px; flex-wrap: wrap; }
+  .wf-cols > * { flex: 1 1 260px; }
+
+  /* 항목 */
+  .wf-field { margin: 0 0 12px; }
+  .wf-field > label { display: block; font-size: 13px; margin: 0 0 4px; }
+  .wf-req::after { content: " *"; color: var(--err); }
+  .wf-field input[type=text], .wf-field input[type=password], .wf-field input[type=email], .wf-field input[type=tel],
+  .wf-field input[type=number], .wf-field input[type=date], .wf-field select, .wf-field textarea {
+    width: 100%; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 2px; background: var(--paper); }
+  .wf-help { font-size: 12px; color: var(--sub); margin: 4px 0 0; }
+  .wf-error { font-size: 12px; color: var(--err); margin: 4px 0 0; }
+  .wf-field.wf-bad input, .wf-field.wf-bad select { border-color: var(--err); }
+  .wf-check { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px; }
+
+  /* 버튼과 링크 */
+  .wf-btn { font: inherit; padding: 9px 16px; border: 1px solid var(--ink); background: var(--paper); border-radius: 2px; cursor: pointer; }
+  .wf-btn.wf-primary { background: var(--ink); color: #fff; }
+  .wf-btn.wf-block { display: block; width: 100%; }
+  .wf-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+  /* 목록 */
+  .wf-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .wf-table th, .wf-table td { border: 1px solid var(--soft); padding: 7px 8px; text-align: left; }
+  .wf-table th { background: var(--bg); font-weight: 600; }
+  .wf-empty { text-align: center; color: var(--sub); padding: 28px 0; }
+  .wf-img { background: var(--soft); color: var(--sub); display: flex; align-items: center; justify-content: center; min-height: 80px; font-size: 12px; }
+
+  /* 안내: 메시지 표의 문구 */
+  .wf-msg { border: 1px solid var(--line); padding: 10px 12px; margin: 0 0 14px; font-size: 14px; }
+  .wf-msg.wf-msg-err { border-color: var(--err); color: var(--err); }
+  .wf-msg.wf-msg-ok { border-color: var(--ok); color: var(--ok); }
+
+  /* 미정: 문서에서 아직 정해지지 않은 자리 */
+  .wf-tbd { border: 2px dashed var(--note); background: var(--note-bg); color: var(--note); padding: 12px; margin: 0 0 12px; font-size: 13px; }
+  .wf-tbd b { display: block; }
+
+  /* 이동: 다른 화면으로 가는 동작 */
+  .wf-goto { font-size: 13px; color: var(--sub); border-left: 3px solid var(--line); padding: 2px 0 2px 10px; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+
+<!-- 1. 띠: 문서 ID와 제목, 기준 문서의 상태, 만든 날짜를 적는다 -->
+<div class="wf-banner">
+  <b>SCR-000 화면 이름 · 시안</b>
+  <span>기준 문서 상태: 초안</span>
+  <span>만든 날: 2000-01-01</span>
+  <span>눌러 볼 수 있지만 실제로 저장되거나 전송되지 않습니다.</span>
+</div>
+
+<!-- 2. 상태: 동작 표에서 화면이 달라지는 경우마다 버튼 하나. 첫 버튼이 처음에 보이는 상태다 -->
+<div class="wf-states">
+  상태
+  <button data-state="기본">기본</button>
+  <button data-state="입력 오류">입력 오류</button>
+  <button data-state="완료">완료</button>
+</div>
+
+<!-- 3. 화면: 아래 내용은 쓰는 법을 보여 주는 예시다. 전부 지우고 화면 문서의 내용으로 채운다 -->
+<main class="wf-screen">
+  <h1>화면 이름</h1>
+
+  <!-- data-show="상태 이름"을 붙인 요소는 그 상태에서만 보인다. 여러 상태는 쉼표로 나눈다 -->
+  <div class="wf-msg wf-msg-err" data-show="입력 오류">메시지 표의 문구를 그대로 적는다.</div>
+  <div class="wf-msg wf-msg-ok" data-show="완료">완료했을 때의 문구.</div>
+
+  <form data-show="기본, 입력 오류">
+    <section class="wf-area">
+      <span class="wf-area-name">영역 이름</span>
+
+      <div class="wf-field">
+        <label class="wf-req" for="f1">필수 입력 항목</label>
+        <input type="text" id="f1">
+        <p class="wf-help">항목 표의 설명 칸.</p>
+      </div>
+
+      <!-- 오류 상태에서 달라지는 항목은 기본용과 오류용을 따로 두고 data-show로 나눈다 -->
+      <div class="wf-field" data-show="기본">
+        <label for="f2">선택 항목</label>
+        <select id="f2"><option>선택 1</option><option>선택 2</option></select>
+      </div>
+      <div class="wf-field wf-bad" data-show="입력 오류">
+        <label for="f2e">선택 항목</label>
+        <select id="f2e"><option>선택 1</option></select>
+        <p class="wf-error">이 항목에 대한 오류 문구.</p>
+      </div>
+
+      <label class="wf-check"><input type="checkbox"> 체크 항목</label>
+
+      <div class="wf-tbd"><b>미정</b>이 자리에 들어갈 항목이 아직 정해지지 않았다 (미결 사항 1).</div>
+    </section>
+
+    <!-- data-go="상태 이름"을 붙인 버튼은 누르면 그 상태로 바뀐다 -->
+    <div class="wf-actions">
+      <button class="wf-btn wf-primary" data-go="완료">주 동작</button>
+      <button class="wf-btn" data-go="입력 오류">오류가 나는 경우 보기</button>
+    </div>
+  </form>
+
+  <section class="wf-area" data-show="완료">
+    <span class="wf-area-name">목록 영역</span>
+    <table class="wf-table">
+      <thead><tr><th>칸 1</th><th>칸 2</th></tr></thead>
+      <tbody><tr><td>예시 값 1</td><td>예시 값 2</td></tr></tbody>
+    </table>
+    <!-- 다른 화면으로 가는 동작: 그 화면의 시안이 있으면 링크로, 없으면 글로 적는다 -->
+    <p class="wf-goto">확인을 누르면 <a href="SCR-000_다른-화면.html">SCR-000 다른 화면</a>으로 간다.</p>
+  </section>
+</main>
+
+<script>
+  // 상태 바꾸기. 이 부분은 고치지 않는다.
+  function setState(name) {
+    document.body.dataset.state = name;
+    document.querySelectorAll("[data-show]").forEach(function (el) {
+      el.hidden = el.dataset.show.split(",").map(function (s) { return s.trim(); }).indexOf(name) < 0;
+    });
+    document.querySelectorAll(".wf-states button").forEach(function (b) { b.classList.toggle("on", b.dataset.state === name); });
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll(".wf-states button").forEach(function (b) {
+    b.addEventListener("click", function () { setState(b.dataset.state); });
+  });
+  document.querySelectorAll("[data-go]").forEach(function (el) {
+    el.addEventListener("click", function (e) { e.preventDefault(); setState(el.dataset.go); });
+  });
+  document.querySelectorAll("form").forEach(function (f) { f.addEventListener("submit", function (e) { e.preventDefault(); }); });
+  var first = document.querySelector(".wf-states button");
+  if (first) setState(first.dataset.state);
+</script>
+</body>
+</html>

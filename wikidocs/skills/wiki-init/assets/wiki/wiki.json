@@ -1,0 +1,177 @@
+{
+  "project": "",
+  "vault_path": "",
+  "digits": 3,
+  "statuses": [
+    "초안",
+    "검토중",
+    "확정",
+    "폐기"
+  ],
+  "categories": [],
+  "req_types": [
+    "기능",
+    "비기능"
+  ],
+  "trace_from": "REQ",
+  "types": [
+    {
+      "prefix": "PLN",
+      "name": "기획",
+      "folder": "01-기획",
+      "links": [
+        "REQ"
+      ],
+      "sections": [
+        "배경",
+        "목표",
+        "범위",
+        "일정",
+        "미결 사항"
+      ]
+    },
+    {
+      "prefix": "REQ",
+      "name": "요구사항",
+      "folder": "02-요구사항",
+      "links": [
+        "POL",
+        "SCR",
+        "ARC",
+        "ADR"
+      ],
+      "category": true,
+      "sections": [
+        "요구 내용",
+        "수용 기준",
+        "범위 밖",
+        "가정",
+        "미결 사항",
+        "원문"
+      ]
+    },
+    {
+      "prefix": "POL",
+      "name": "정책",
+      "folder": "03-정책",
+      "links": [
+        "REQ",
+        "SCR",
+        "API",
+        "ADR"
+      ],
+      "category": true,
+      "sections": [
+        "규칙",
+        "예외",
+        "변경 이력",
+        "미결 사항"
+      ]
+    },
+    {
+      "prefix": "SCR",
+      "name": "화면",
+      "folder": "04-화면",
+      "links": [
+        "REQ",
+        "POL",
+        "API",
+        "ARC"
+      ],
+      "category": true,
+      "sections": [
+        "화면 배치",
+        "항목",
+        "동작",
+        "메시지",
+        "미결 사항"
+      ]
+    },
+    {
+      "prefix": "API",
+      "name": "API",
+      "folder": "05-API",
+      "links": [
+        "SCR",
+        "DAT",
+        "POL",
+        "ARC"
+      ],
+      "category": true,
+      "sections": [
+        "요청",
+        "응답",
+        "오류 코드",
+        "사용 데이터",
+        "미결 사항"
+      ]
+    },
+    {
+      "prefix": "DAT",
+      "name": "데이터",
+      "folder": "06-데이터",
+      "links": [
+        "API",
+        "POL",
+        "ARC"
+      ],
+      "category": true,
+      "sections": [
+        "항목 정의",
+        "관계",
+        "인덱스",
+        "미결 사항"
+      ]
+    },
+    {
+      "prefix": "ARC",
+      "name": "아키텍처",
+      "folder": "07-아키텍처",
+      "links": [
+        "REQ",
+        "SCR",
+        "API",
+        "DAT",
+        "ADR"
+      ],
+      "sections": [
+        "개요",
+        "구성 요소",
+        "적용 대상",
+        "고려 사항",
+        "미결 사항",
+        "원문"
+      ]
+    },
+    {
+      "prefix": "ADR",
+      "name": "의사결정",
+      "folder": "08-의사결정",
+      "links": [
+        "REQ",
+        "ARC",
+        "POL"
+      ],
+      "sections": [
+        "배경",
+        "선택지",
+        "결정",
+        "영향",
+        "미결 사항",
+        "원문"
+      ]
+    },
+    {
+      "prefix": "MTG",
+      "name": "회의록",
+      "folder": "09-회의록",
+      "links": [],
+      "sections": [
+        "안건",
+        "논의 내용",
+        "결정 사항",
+        "할 일"
+      ]
+    }
+  ]
+}

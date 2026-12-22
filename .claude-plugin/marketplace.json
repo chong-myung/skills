@@ -1,0 +1,14 @@
+{
+  "name": "wikidocs-marketplace",
+  "description": "옵시디언 볼트에 기획·설계 문서를 ID가 붙은 위키로 쌓고 잇는 wikidocs 플러그인을 담은 마켓플레이스",
+  "owner": {
+    "name": "wikidocs"
+  },
+  "plugins": [
+    {
+      "name": "wikidocs",
+      "source": "./wikidocs",
+      "description": "옵시디언 볼트 안의 프로젝트 위키에 기획·설계 문서를 ID가 붙은 마크다운으로 쌓고, 요구사항 → 화면 → API → 데이터 흐름에 맞춰 잇는다."
+    }
+  ]
+}

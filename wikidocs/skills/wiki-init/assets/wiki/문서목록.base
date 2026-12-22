@@ -1,0 +1,223 @@
+filters:
+  and:
+    - id != null
+    - 'file.inFolder("{{project_path}}")'
+    - '!file.inFolder("{{pp}}_templates")'
+properties:
+  note.id:
+    displayName: ID
+  note.title:
+    displayName: 제목
+  note.status:
+    displayName: 상태
+  note.priority:
+    displayName: 우선순위
+  note.type:
+    displayName: 구분
+  note.category:
+    displayName: 분류
+  note.parent:
+    displayName: 상위
+  note.related:
+    displayName: 연결
+  note.start:
+    displayName: 시작일
+  note.end:
+    displayName: 종료일
+  file.folder:
+    displayName: 폴더
+  file.mtime:
+    displayName: 수정
+views:
+  - type: table
+    name: 요구사항
+    filters:
+      and:
+        - file.inFolder("{{pp}}02-요구사항")
+    groupBy:
+      property: priority
+      direction: ASC
+    order:
+      - id
+      - title
+      - type
+      - category
+      - status
+      - parent
+    sort:
+      - property: id
+        direction: ASC
+    columnSize:
+      note.id: 84
+      note.title: 330
+  - type: table
+    name: 상위 요구사항
+    filters:
+      and:
+        - file.inFolder("{{pp}}02-요구사항")
+        - parent.isEmpty()
+    order:
+      - id
+      - title
+      - priority
+      - type
+      - category
+      - status
+    sort:
+      - property: id
+        direction: ASC
+    columnSize:
+      note.id: 84
+      note.title: 330
+  - type: table
+    name: 일정
+    filters:
+      and:
+        - file.inFolder("{{pp}}02-요구사항")
+        - status != "폐기"
+    order:
+      - id
+      - title
+      - start
+      - end
+      - priority
+      - category
+      - parent
+      - status
+    sort:
+      - property: id
+        direction: ASC
+    columnSize:
+      note.id: 84
+      note.title: 300
+      note.start: 120
+      note.end: 120
+  - type: table
+    name: 구분·분류 확인
+    filters:
+      and:
+        - file.inFolder("{{pp}}02-요구사항")
+    order:
+      - id
+      - title
+      - category
+      - type
+      - priority
+    sort:
+      - property: id
+        direction: ASC
+    columnSize:
+      note.id: 84
+      note.title: 330
+  - type: table
+    name: 설계 문서
+    filters:
+      or:
+        - file.inFolder("{{pp}}03-정책")
+        - file.inFolder("{{pp}}04-화면")
+        - file.inFolder("{{pp}}05-API")
+        - file.inFolder("{{pp}}06-데이터")
+    groupBy:
+      property: file.folder
+      direction: ASC
+    order:
+      - id
+      - title
+      - category
+      - status
+      - related
+    sort:
+      - property: id
+        direction: ASC
+    columnSize:
+      note.id: 84
+      note.title: 330
+  - type: table
+    name: 아키텍처와 결정
+    filters:
+      or:
+        - file.inFolder("{{pp}}07-아키텍처")
+        - file.inFolder("{{pp}}08-의사결정")
+    groupBy:
+      property: file.folder
+      direction: ASC
+    order:
+      - id
+      - title
+      - status
+    sort:
+      - property: id
+        direction: ASC
+    columnSize:
+      note.id: 84
+      note.title: 330
+  - type: table
+    name: 상태별 전체
+    groupBy:
+      property: status
+      direction: ASC
+    order:
+      - id
+      - title
+      - file.folder
+    sort:
+      - property: id
+        direction: ASC
+    columnSize:
+      note.id: 84
+      note.title: 330
+  - type: table
+    name: 최근 수정
+    order:
+      - id
+      - title
+      - status
+      - file.mtime
+    sort:
+      - property: file.mtime
+        direction: DESC
+    limit: 20
+    columnSize:
+      note.id: 84
+      note.title: 330
+  - type: kanban
+    name: 상태 보드
+    filters:
+      and:
+        - parent.isEmpty()
+    groupBy:
+      property: status
+      direction: ASC
+    groupOrder:
+      - 초안
+      - 검토중
+      - 확정
+      - 폐기
+    order:
+      - id
+      - title
+    sort:
+      - property: id
+        direction: ASC
+  - type: kanban
+    name: 우선순위 보드
+    filters:
+      and:
+        - file.inFolder("{{pp}}02-요구사항")
+        - parent.isEmpty()
+    groupBy:
+      property: priority
+      direction: ASC
+    groupOrder:
+      - 상
+      - 중
+      - 하
+      - 
+    order:
+      - id
+      - title
+      - category
+      - status
+    sort:
+      - property: id
+        direction: ASC

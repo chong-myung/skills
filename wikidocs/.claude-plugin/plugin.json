@@ -1,0 +1,9 @@
+{
+  "name": "wikidocs",
+  "version": "0.1.0",
+  "author": {
+    "name": "wikidocs"
+  },
+  "description": "옵시디언 볼트 안의 프로젝트 위키에 기획·설계 문서를 ID가 붙은 마크다운으로 쌓고, 요구사항 → 화면 → API → 데이터 흐름에 맞춰 잇는다. 허브 스킬 wiki-docs와 하위 스킬 wiki-init, wiki-write, wiki-link, wiki-mockup, wiki-mockup-arena, 위키 작업을 지시받아 수행하는 에이전트 wiki-agents로 이루어진다.",
+  "keywords": ["wiki", "obsidian", "requirements", "docs"]
+}
