@@ -25,7 +25,7 @@ disable-model-invocation: true
 python <허브>/scripts/wiki.py --root <볼트> init --project "쇼핑몰" --categories "회원,주문,정산,공통"
 ```
 
-`init`은 볼트 아래에 프로젝트 폴더를 만들고 뼈대(이 스킬의 `assets/wiki/`: `wiki.json`, 틀, 목록 보기, 요구사항 모아보기)에 프로젝트 이름과 분류, 볼트에서 본 폴더 경로를 채워 넣은 뒤 `build`와 대시보드 생성까지 한다. `--project`와 `--categories`가 없으면 아무것도 만들지 않고 멈춘다.
+`init`은 볼트 아래에 프로젝트 폴더를 만들고 뼈대(이 스킬의 `assets/wiki/`: `wiki.json`, 틀, 목록 보기, 요구사항 모아보기)에 프로젝트 이름과 분류, 볼트에서 본 폴더 경로를 채워 넣은 뒤 `build`와 대시보드 생성까지 한다. `--project`와 `--categories`가 없으면 아무것도 만들지 않고 멈춘다. `--root`에 볼트가 아니라 이미 있는 위키 폴더를 주고 `--project`를 붙여도 멈춘다. 위키 안에 위키가 생기는 것을 막기 위해서다.
 
 이미 있는 파일은 건드리지 않는다. 그래서 있는 위키에 다시 실행하면(`--root <위키>`만 주고 `--project`는 뺀다) 빠진 뼈대 파일만 채운다.
 

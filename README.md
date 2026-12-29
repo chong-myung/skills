@@ -7,7 +7,7 @@
 | 위치 | 내용 |
 |---|---|
 | `.claude-plugin/marketplace.json` | 이 폴더를 플러그인 마켓플레이스로 쓰게 하는 목록 |
-| `wikidocs/` | 플러그인. 허브 스킬 `wiki-docs`, 하위 스킬 다섯 개, 에이전트 `wiki-agents` |
+| `wikidocs/` | 플러그인. 허브 스킬 `wiki-docs`, 하위 스킬 여섯 개, 에이전트 `wiki-agents` |
 | `wikidocs/skills/wiki-docs/scripts/` | 도구 `wiki.py`(init, new, build, check, list, renumber)와 `dashboard.py` |
 | `wikidocs/skills/wiki-mockup-arena/scripts/arena.py` | 화면 시안 검사, 그림 찍기, 비교 페이지 |
 | `wikidocs/skills/wiki-init/assets/wiki/` | 새 위키의 뼈대(`wiki.json`, 문서 틀, 목록 보기) |
@@ -43,7 +43,9 @@ Claude Code 안에서는 `/plugin marketplace add <경로>`, `/plugin install wi
 
 ## 쓰는 법
 
-Claude Code에서 말로 시킨다. "쇼핑몰 위키 만들어 줘", "이 요구사항정의서 위키로 옮겨 줘", "REQ-003에 이어진 화면이 뭐야", "SCR-002 시안 만들어 줘" 같은 말에 `wiki-docs` 스킬이 쓰인다. 대상 위키는 작업 폴더 `CLAUDE.md`의 두 줄로 정한다.
+Claude Code에서 말로 시킨다. "쇼핑몰 위키 만들어 줘", "이 요구사항정의서 위키로 옮겨 줘", "REQ-003에 이어진 화면이 뭐야", "SCR-002 시안 만들어 줘" 같은 말에 `wiki-docs` 스킬이 쓰인다.
+
+설계가 여러 갈래로 갈리는 결정(화면의 배치, API를 나누는 방식, 데이터 구조, 요구사항을 나누는 방식 등)은 "여러 안으로"라고 말하지 않아도 후보를 3~5개 동시에 만들어 비교한다. 후보는 Opus(추론 강도 xhigh)가 위키 밖의 임시 폴더에 만들고, Fable(추론 강도 high)이 검토해 하나를 정해 제시하며, 사용자가 확인한 것만 위키에 쓴다. 한 번에 에이전트가 넷에서 여섯 개 돌므로, 하나만 만들고 싶으면 "하나만" 또는 "아레나 없이"라고 말한다. 화면 시안은 `wiki-mockup-arena`, 그 밖의 결정은 `wiki-arena` 스킬이 맡는다. 대상 위키는 작업 폴더 `CLAUDE.md`의 두 줄로 정한다.
 
 ```
 프로젝트 위키: 쇼핑몰

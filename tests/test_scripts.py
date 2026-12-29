@@ -742,6 +742,91 @@ class TogetherTest(WikiCase):
         self.assertTrue(self.new('REQ', '회원 탈퇴', '--category', '회원').endswith('REQ-006_회원-탈퇴.md'))
 
 
+class KeepWhatWasWrittenTest(WikiCase):
+    """build 와 renumber 가 사람이 쓴 것을 바꾸지 않는지."""
+
+    def test_links_that_do_not_go_to_a_document_are_left_alone(self):
+        req = self.new('REQ', '회원 가입', '--category', '회원')
+        scr = self.new('SCR', '가입 화면', '--related', 'REQ-001', '--category', '회원')
+        write(os.path.join(self.root, '첨부', 'flow.png'), 'x')
+        lines = ['![REQ-001 흐름도](../첨부/flow.png)',
+                 '[REQ-001 이슈](https://example.com/issue/1)',
+                 '[REQ-001 흐름 파일](../첨부/flow.png)']
+        write(scr, read(scr) + '\n' + '\n\n'.join(lines) + '\n\n[REQ-001 수용 기준](../02-요구사항/옛-이름.md#수용-기준)\n')
+        code, out = self.wiki('build')
+        self.assertEqual(code, 0, out)
+        text = read(scr)
+        for line in lines:
+            self.assertIn(line, text)
+        # 문서로 가는 링크는 지금의 경로로 고치되, 문서 안의 위치는 남긴다
+        self.assertIn('[REQ-001 수용 기준](../02-요구사항/%s#수용-기준)' % os.path.basename(req), text)
+        code, out = self.wiki('build')
+        self.assertIn('갱신한 파일 0개', out)
+
+    def test_code_blocks_are_not_rewritten(self):
+        self.new('REQ', '회원 가입', '--category', '회원')
+        scr = self.new('SCR', '가입 화면', '--related', 'REQ-001', '--category', '회원')
+        block = '\n'.join(['````md', '```', 'REQ-001 은 예시다', '```', '> [!links] 연결된 문서', '> | 종류 | 문서 |', '````'])
+        write(scr, read(scr) + '\n' + block + '\n')
+        code, out = self.wiki('build')
+        self.assertEqual(code, 0, out)
+        self.assertIn(block, read(scr))
+        self.assertEqual(read(scr).count('> [!links]'), 2)   # 도구가 만든 표 하나와 코드 블록 안의 예시 하나
+
+    def test_build_keeps_crlf_and_bom(self):
+        self.new('REQ', '회원 가입', '--category', '회원')
+        scr = self.new('SCR', '가입 화면', '--category', '회원')
+        text = read(scr) + '\nREQ-001 을 따른다.\n'
+        with open(scr, 'wb') as f:
+            f.write(b'\xef\xbb\xbf' + text.replace('\n', '\r\n').encode('utf-8'))
+        code, out = self.wiki('build')
+        self.assertEqual(code, 0, out)
+        with open(scr, 'rb') as f:
+            raw = f.read()
+        self.assertIn('[REQ-001]('.encode('utf-8'), raw)
+        self.assertTrue(raw.startswith(b'\xef\xbb\xbf'))
+        self.assertEqual(raw.count(b'\n'), raw.count(b'\r\n'))
+
+    def test_renumber_leaves_the_other_document_with_the_same_file_name(self):
+        first = self.new('REQ', '주문 취소', '--category', '주문')
+        other = os.path.join(os.path.dirname(first), '팀B', os.path.basename(first))
+        write(other, read(first))
+        code, out = self.wiki('renumber', os.path.relpath(other, self.root).replace(os.sep, '/'))
+        self.assertEqual(code, 0, out)
+        self.assertTrue(os.path.exists(first), out)
+        self.assertIn('id: REQ-001', read(first))
+        self.assertFalse(os.path.exists(other))
+        moved = os.path.join(os.path.dirname(other), os.path.basename(first).replace('REQ-001', 'REQ-002'))
+        self.assertIn('id: REQ-002', read(moved))
+
+
+class BrokenInputTest(WikiCase):
+    def test_half_merged_wiki_json_is_explained_instead_of_a_traceback(self):
+        path = os.path.join(self.root, 'wiki.json')
+        write(path, '<<<<<<< HEAD\n' + read(path) + '=======\n{}\n>>>>>>> theirs\n')
+        for code, out in (self.wiki('check'), self.wiki('build'), run(DASH, '--root', self.root)):
+            self.assertEqual(code, 1, out)
+            self.assertNotIn('Traceback', out)
+            self.assertIn('wiki.json 을 읽을 수 없습니다', out)
+            self.assertIn('합치다 만 흔적', out)
+
+    def test_init_does_not_make_a_wiki_inside_a_wiki(self):
+        code, out = run(WIKI, '--root', self.root, 'init', '--project', '다른것', '--categories', '회원')
+        self.assertEqual(code, 1, out)
+        self.assertIn('이미 있는 위키 폴더', out)
+        self.assertFalse(os.path.exists(os.path.join(self.root, '다른것')))
+
+    def test_output_cut_off_by_the_reader_is_not_a_traceback(self):
+        self.new('REQ', '회원 가입', '--category', '회원')
+        done = subprocess.Popen([sys.executable, '-B', WIKI, '--root', self.root, 'list'],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        done.stdout.close()   # 받는 쪽이 먼저 닫는다 (| head 로 자른 것과 같다)
+        err = done.stderr.read().decode('utf-8', errors='replace')
+        done.stderr.close()
+        self.assertEqual(done.wait(), 0, err)
+        self.assertNotIn('Traceback', err)
+
+
 class ArenaTest(unittest.TestCase):
     """시안 검사기. 틀(mockup.html)의 예시만 바꾼 시안은 통과해야 한다."""
 
@@ -757,7 +842,9 @@ class ArenaTest(unittest.TestCase):
         for old, new in (('<a href="SCR-000_다른-화면.html">SCR-000 다른 화면</a>', 'SCR-002 다른 화면'),
                          ('SCR-000 화면 이름', 'SCR-001 주문 화면'), ('화면 이름', '주문 화면'), ('2000-01-01', '2026-12-21'),
                          ('메시지 표의 문구를 그대로 적는다.', '수량을 확인해 주세요.'), ('영역 이름', '주문 정보'),
-                         ('필수 입력 항목', '수량'), ('항목 표의 설명 칸.', '1개 이상'), ('오류가 나는 경우 보기', '오류 보기')):
+                         ('필수 입력 항목', '수량'), ('항목 표의 설명 칸.', '1개 이상'), ('오류가 나는 경우 보기', '오류 보기'),
+                         ('처음 연 모습을 한 줄로.', '주문 화면을 연 모습.'), ('무엇을 해서 무엇이 달라졌는지 한 줄로.', '수량을 비우고 눌렀다.'),
+                         ('끝난 뒤의 모습을 한 줄로.', '주문이 끝났다.'), ('이 항목이 어떻게 움직이는지 적는다.', '한 번에 하나만 고른다.')):
             self.assertIn(old, text)
             text = text.replace(old, new)
         return text

@@ -7,7 +7,8 @@
 <style>
   /* 시안 공통 모양. 모든 화면 시안이 같아 보이도록 이 부분은 고치지 않는다. */
   :root { --ink: #222; --sub: #666; --line: #9a9a9a; --soft: #e6e6e6; --bg: #f4f4f4; --paper: #fff;
-          --note: #7a5200; --note-bg: #fff4d6; --err: #a12020; --ok: #1d6b3a; }
+          --edge: #cfcfcf;
+          --note: #7a5200; --note-bg: #fff4d6; --memo: #27507a; --memo-bg: #eaf2fb; --err: #a12020; --ok: #1d6b3a; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; font: 15px/1.5 system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: var(--ink); background: var(--bg); }
@@ -21,16 +22,22 @@
   .wf-states { padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-bottom: 1px solid var(--soft); background: var(--paper); font-size: 13px; }
   .wf-states button { font: inherit; padding: 3px 10px; border: 1px solid var(--line); background: var(--paper); border-radius: 999px; cursor: pointer; }
   .wf-states button.on { background: #333; color: #fff; border-color: #333; }
+  .wf-states button[data-notes] { margin-left: auto; border-color: var(--memo); color: var(--memo); }
+  .wf-states button[data-notes].on { background: var(--memo); border-color: var(--memo); color: #fff; }
+
+  /* 지금 상태가 어떤 경우인지 한두 줄. 화면 밖에 둔다 */
+  .wf-about { padding: 8px 16px; background: var(--memo-bg); border-bottom: 1px solid var(--soft); font-size: 13px; color: #1d3550; }
+  .wf-about p { margin: 0; max-width: 920px; }
 
   /* 화면 틀. 모바일은 wf-screen, PC는 wf-screen wf-wide */
   .wf-screen { max-width: 420px; margin: 24px auto; background: var(--paper); border: 1px solid var(--line); padding: 20px; }
   .wf-screen.wf-wide { max-width: 1100px; }
-  .wf-screen h1 { font-size: 20px; margin: 0 0 16px; }
+  .wf-screen h1 { font-size: 22px; margin: 0 0 20px; padding: 0 0 10px; border-bottom: 2px solid var(--ink); }
 
   /* 영역: 항목 표의 '영역' 칸 하나 */
-  .wf-area { border: 1px dashed var(--line); padding: 14px; margin: 0 0 14px; position: relative; }
-  .wf-area > .wf-area-name { position: absolute; top: -10px; left: 10px; background: var(--paper); padding: 0 6px; font-size: 12px; color: var(--sub); }
-  .wf-cols { display: flex; gap: 14px; flex-wrap: wrap; }
+  .wf-area { border: 1px solid var(--edge); padding: 18px 14px 14px; margin: 0 0 20px; position: relative; }
+  .wf-area > .wf-area-name { position: absolute; top: -10px; left: 10px; background: var(--paper); padding: 0 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
+  .wf-cols { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
   .wf-cols > * { flex: 1 1 260px; }
 
   /* 항목 */
@@ -56,6 +63,7 @@
   .wf-table th, .wf-table td { border: 1px solid var(--soft); padding: 7px 8px; text-align: left; }
   .wf-table th { background: var(--bg); font-weight: 600; }
   .wf-empty { text-align: center; color: var(--sub); padding: 28px 0; }
+  .wf-key { font-size: 18px; font-weight: 700; }   /* 그 영역에서 가장 먼저 읽혀야 하는 값 하나 */
   .wf-img { background: var(--soft); color: var(--sub); display: flex; align-items: center; justify-content: center; min-height: 80px; font-size: 12px; }
 
   /* 안내: 메시지 표의 문구 */
@@ -66,6 +74,20 @@
   /* 미정: 문서에서 아직 정해지지 않은 자리 */
   .wf-tbd { border: 2px dashed var(--note); background: var(--note-bg); color: var(--note); padding: 12px; margin: 0 0 12px; font-size: 13px; }
   .wf-tbd b { display: block; }
+  .wf-tbd.wf-tbd-s { display: inline-block; border-width: 1px; padding: 0 6px; margin: 0; font-size: 12px; }   /* 한 줄 안에 두는 작은 미정 표시 */
+  .wf-tbd.wf-tbd-s b { display: inline; margin-right: 4px; }
+
+  /* 설명: 화면에는 없는, 읽는 사람에게 하는 말. 접혀 있다가 누르면 펴진다 */
+  .wf-note { margin: 6px 0; font-size: 13px; }
+  .wf-note > summary { display: inline-block; list-style: none; cursor: pointer; font-size: 11px; line-height: 18px; padding: 0 8px;
+    color: var(--memo); background: var(--memo-bg); border: 1px solid var(--memo); border-radius: 999px; }
+  .wf-note > summary::-webkit-details-marker { display: none; }
+  .wf-note > summary::before { content: "설명 · "; }
+  .wf-note[open] > summary { background: var(--memo); color: #fff; }
+  .wf-note > p { margin: 4px 0 0; padding: 8px 10px; background: var(--memo-bg); border-left: 3px solid var(--memo); color: #1d3550; }
+
+  /* 이 상태에서 값이 달라진 자리. 시안용 표시다 */
+  .wf-changed { outline: 2px solid var(--memo); outline-offset: 2px; }
 
   /* 이동: 다른 화면으로 가는 동작 */
   .wf-goto { font-size: 13px; color: var(--sub); border-left: 3px solid var(--line); padding: 2px 0 2px 10px; margin: 8px 0 0; }
@@ -87,9 +109,17 @@
   <button data-state="기본">기본</button>
   <button data-state="입력 오류">입력 오류</button>
   <button data-state="완료">완료</button>
+  <button data-notes>설명 모두 펴기</button>
 </div>
 
-<!-- 3. 화면: 아래 내용은 쓰는 법을 보여 주는 예시다. 전부 지우고 화면 문서의 내용으로 채운다 -->
+<!-- 2-1. 상태 설명: 그 상태가 어떤 경우인지 한두 줄. 상태마다 하나씩 둔다 -->
+<div class="wf-about">
+  <p data-show="기본">처음 연 모습을 한 줄로.</p>
+  <p data-show="입력 오류">무엇을 해서 무엇이 달라졌는지 한 줄로.</p>
+  <p data-show="완료">끝난 뒤의 모습을 한 줄로.</p>
+</div>
+
+<!-- 3. 화면: 이 안에는 실제 화면에 보일 것만 둔다. 읽는 사람에게 하는 말은 wf-note 로 접어 둔다. 아래 내용은 쓰는 법을 보여 주는 예시다. 전부 지우고 화면 문서의 내용으로 채운다 -->
 <main class="wf-screen">
   <h1>화면 이름</h1>
 
@@ -120,6 +150,9 @@
 
       <label class="wf-check"><input type="checkbox"> 체크 항목</label>
 
+      <!-- 설명: 동작의 조건이나 가정처럼 화면에는 없는 말. summary 에는 무엇에 대한 설명인지 짧게 적는다 -->
+      <details class="wf-note"><summary>체크 항목</summary><p>이 항목이 어떻게 움직이는지 적는다.</p></details>
+
       <div class="wf-tbd"><b>미정</b>이 자리에 들어갈 항목이 아직 정해지지 않았다 (미결 사항 1).</div>
     </section>
 
@@ -148,17 +181,25 @@
     document.querySelectorAll("[data-show]").forEach(function (el) {
       el.hidden = el.dataset.show.split(",").map(function (s) { return s.trim(); }).indexOf(name) < 0;
     });
-    document.querySelectorAll(".wf-states button").forEach(function (b) { b.classList.toggle("on", b.dataset.state === name); });
+    document.querySelectorAll(".wf-states button[data-state]").forEach(function (b) { b.classList.toggle("on", b.dataset.state === name); });
     window.scrollTo(0, 0);
   }
-  document.querySelectorAll(".wf-states button").forEach(function (b) {
+  document.querySelectorAll(".wf-states button[data-state]").forEach(function (b) {
     b.addEventListener("click", function () { setState(b.dataset.state); });
+  });
+  document.querySelectorAll("[data-notes]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var open = !b.classList.contains("on");
+      document.querySelectorAll("details.wf-note").forEach(function (d) { d.open = open; });
+      b.classList.toggle("on", open);
+      b.textContent = open ? "설명 모두 접기" : "설명 모두 펴기";
+    });
   });
   document.querySelectorAll("[data-go]").forEach(function (el) {
     el.addEventListener("click", function (e) { e.preventDefault(); setState(el.dataset.go); });
   });
   document.querySelectorAll("form").forEach(function (f) { f.addEventListener("submit", function (e) { e.preventDefault(); }); });
-  var first = document.querySelector(".wf-states button");
+  var first = document.querySelector(".wf-states button[data-state]");
   if (first) setState(first.dataset.state);
 </script>
 </body>

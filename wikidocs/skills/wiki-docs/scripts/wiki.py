@@ -75,7 +75,7 @@ MERGE_MARK = re.compile(r"^(?:<<<<<<<|>>>>>>>)(?: |$)")   # 합치다 만 흔적
 # 예전 형식(문서 맨 아래의 "연결된 문서" 목록). 남아 있으면 지운다.
 AUTO_RE = re.compile(r"\n*<!-- AUTO-LINKS:START.*?<!-- AUTO-LINKS:END -->[ \t]*\n*", re.S)
 FM_RE = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*\n?", re.S)
-FENCE_RE = re.compile(r"^\s*(```|~~~)")
+FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 CODE_SPAN_RE = re.compile(r"(`[^`\n]*`)")
 # 링크의 대상: <…>로 감싼 것(공백·괄호가 들어도 된다)이거나, 짝이 맞는 괄호 한 겹까지 든 경로다.
 LINK_TARGET = r"(?:<[^<>\n]*>(?:[ \t]+\"[^\"\n]*\")?|(?:[^()\n]|\([^()\n]*\))*)"
@@ -142,6 +142,20 @@ def write_text(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
+
+
+def write_like(path, text):
+    """이미 있는 파일은 원래의 BOM과 줄바꿈(\\r\\n) 꼴 그대로 쓴다. 겉모양이 바뀌면 깃이 파일 전체를 바뀐 것으로 본다."""
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+    except OSError:
+        raw = b""
+    bom, crlf = raw.startswith(b"\xef\xbb\xbf"), b"\r\n" in raw
+    if not (bom or crlf):
+        return write_text(path, text)
+    with open(path, "wb") as f:
+        f.write((b"\xef\xbb\xbf" if bom else b"") + text.replace("\n", "\r\n" if crlf else "\n").encode("utf-8"))
 
 
 UNREAD = object()   # 읽을 수 없는 파일의 "글". 어떤 글과도 같지 않다
@@ -297,11 +311,29 @@ def locked(root, write=True):
 
 
 def load_config():
-    cfg = json.loads(read_text(CONFIG_PATH))
-    types = {}
-    for t in cfg["types"]:
-        types[t["prefix"]] = t
-    return cfg, types
+    """wiki.json 을 읽는다. 읽을 수 없으면 까닭을 알리고 끝낸다. 어느 명령도 이 파일 없이는 돌 수 없다."""
+    try:
+        text = read_text(CONFIG_PATH)
+        cfg = json.loads(text)
+        types = {}
+        for t in cfg["types"]:
+            types[t["prefix"]] = t
+            t["folder"]
+        return cfg, types
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print("[오류] wiki.json 을 읽을 수 없습니다: " + CONFIG_PATH)
+        try:
+            marked = [n for n, line in enumerate(text.split("\n"), 1) if MERGE_MARK.match(line)]
+        except NameError:
+            marked = []
+        if marked:
+            print("  %d번째 줄에 두 사람의 변경을 합치다 만 흔적(<<<<<<<, >>>>>>>)이 남아 있습니다. 양쪽 내용을 정리하고 그 줄들을 지우세요." % marked[0])
+        elif isinstance(e, (KeyError, TypeError)):
+            print("  types 의 종류마다 prefix 와 folder 가 있어야 합니다.")
+        else:
+            print("  " + str(e))
+        print("  아무것도 바꾸지 않았습니다. 이 파일을 고친 뒤 다시 실행하세요.")
+        sys.exit(1)
 
 
 def unquote_value(value):
@@ -330,6 +362,50 @@ def yaml_text(value):
     return value if plain else '"%s"' % value.replace("\\", "\\\\").replace('"', '\\"')
 
 
+def fence_next(line, fence):
+    """코드 블록을 여닫는 줄인지 본다. (여닫는 줄인가, 이 줄 다음의 상태)를 돌려준다.
+
+    상태는 블록 밖이면 None, 안이면 (연 글자, 연 길이)다. 블록은 연 것과 같은 글자로, 같거나 더 길게 적은 줄만 닫는다.
+    백틱 네 개로 연 블록 안의 ``` 줄은 그 블록의 내용이다.
+    """
+    m = FENCE_RE.match(line)
+    if not m:
+        return False, fence
+    mark, rest = m.group(1), m.group(2)
+    if fence is None:
+        if mark[0] == "`" and "`" in rest:    # ```코드``` 처럼 한 줄에 적은 것은 블록을 열지 않는다
+            return False, None
+        return True, (mark[0], len(mark))
+    if mark[0] == fence[0] and len(mark) >= fence[1] and not rest.strip():
+        return True, None
+    return False, fence
+
+
+def fence_spans(text):
+    """글에서 코드 블록이 차지하는 (시작, 끝) 자리의 목록."""
+    spans, fence, pos, start = [], None, 0, 0
+    for line in text.split("\n"):
+        hit, after = fence_next(line, fence)
+        if hit and fence is None:
+            start = pos
+        elif hit:
+            spans.append((start, pos + len(line)))
+        fence = after
+        pos += len(line) + 1
+    if fence is not None:
+        spans.append((start, len(text)))
+    return spans
+
+
+def tool_blocks(regex, text):
+    """regex에 걸린 덩어리 가운데 코드 블록 밖의 것. 코드 블록 안에 예시로 적은 연결 표는 사람이 쓴 글이다."""
+    spans = fence_spans(text)
+    for m in regex.finditer(text):
+        at = m.start() + len(m.group(0)) - len(m.group(0).lstrip("\n"))
+        if not any(a <= at < b for a, b in spans):
+            yield m
+
+
 def cut_blocks(regex, text):
     """regex에 걸린 덩어리를 빈 줄 하나로 바꾼다.
 
@@ -337,7 +413,7 @@ def cut_blocks(regex, text):
     오류를 알릴 때 원래 파일의 줄 번호로 되돌리는 데 쓴다.
     """
     parts, marks, pos, line = [], [], 0, 0
-    for m in regex.finditer(text):
+    for m in tool_blocks(regex, text):
         head = text[pos:m.start()]
         line += head.count("\n") + 2
         marks.append((line, m.group(0).count("\n") - 2))
@@ -433,6 +509,22 @@ def link_path(target):
     if not t or t.startswith("#") or re.match(r"^[A-Za-z][A-Za-z0-9+.\-]*:", t):
         return ""
     return unquote(t.split("#")[0])
+
+
+def link_fragment(target):
+    """링크의 대상에 붙은 문서 안의 위치(#…). 없으면 빈 값이다."""
+    t = target.strip().split(' "')[0].strip().strip("<>")
+    return "#" + t.split("#", 1)[1] if "#" in t else ""
+
+
+def goes_to_doc(m):
+    """ID로 시작하는 글을 단 링크가 문서로 가는 것인지 본다.
+
+    그림(![…])이거나 주소, 문서 안의 위치, 문서가 아닌 파일(시안, 첨부)로 가는 링크는 사람이 쓴 그대로 둔다.
+    """
+    if m.start() and m.string[m.start() - 1] == "!":
+        return False
+    return link_path(m.group(2)).lower().endswith(".md")
 
 
 class Doc:
@@ -785,16 +877,16 @@ def analyze(cfg, types):
         links = []      # (대상, 줄번호)
         embeds = []     # (시안을 끼워 넣는 블록에 적힌 파일 경로, 줄번호)
         out_lines = []
-        in_fence = False
+        fence = None
         in_embed = False
         for i, line in enumerate(d.body.split("\n")):
             lineno = d.line_of(i)
-            if FENCE_RE.match(line):
-                in_fence = not in_fence
-                in_embed = in_fence and line.strip().strip("`~").strip() == EMBED_BLOCK
+            hit, fence = fence_next(line, fence)
+            if hit:
+                in_embed = fence is not None and line.strip().strip("`~").strip() == EMBED_BLOCK
                 out_lines.append(line)
                 continue
-            if in_fence:
+            if fence is not None:
                 if in_embed and line.strip():   # 블록의 첫 줄이 파일 경로다
                     embeds.append((line.strip(), lineno))
                     in_embed = False
@@ -811,11 +903,11 @@ def analyze(cfg, types):
                     return bare
                 text, target = m.group(1), m.group(2)
                 lead = lead_re.match(text.strip())
-                if lead:
+                if lead and goes_to_doc(m):
                     ref = lead.group(1)
                     mentions.append((ref, lineno))
                     if ref in index:
-                        return "[%s](%s)" % (text, link_from(d, index[ref]))
+                        return "[%s](%s%s)" % (text, link_from(d, index[ref]), link_fragment(target))
                     return m.group(0)
                 links.append((target, lineno))
                 return m.group(0)
@@ -1029,7 +1121,7 @@ def run(write):
             if text_now(path) != old:
                 skipped.append(path)
                 continue
-            write_text(path, text)
+            write_like(path, text)
             if path not in written:
                 written.append(path)
         if not skipped:
@@ -1115,6 +1207,11 @@ def cmd_init(base, project="", categories=""):
         print("wiki-docs 와 wiki-init 스킬은 같은 폴더에 나란히 있어야 합니다.")
         return 1
     project = " ".join((project or "").split())
+    if project and os.path.exists(os.path.join(base, "wiki.json")):
+        print("--root 가 이미 있는 위키 폴더입니다: " + os.path.abspath(base))
+        print("새 위키는 볼트 아래에 만듭니다. --root 에 볼트(.obsidian 폴더가 있는 곳)를 주세요. "
+              "이 위키의 빠진 뼈대 파일을 채우려면 --project 를 뺍니다.")
+        return 1
     if not project and os.path.exists(os.path.join(base, "wiki.json")):
         target = base            # --root 가 이미 있는 위키를 가리킨다: 빠진 파일만 채운다
     else:
@@ -1135,7 +1232,7 @@ def cmd_init(base, project="", categories=""):
 
     cats = []
     if existing:
-        old_cfg = json.loads(read_text(CONFIG_PATH))
+        old_cfg = load_config()[0]
         cats = [str(c) for c in old_cfg.get("categories") or []]
         project = project or str(old_cfg.get("project") or "") or os.path.basename(ROOT)
     else:
@@ -1435,8 +1532,8 @@ def split_md(text):
     m = FM_RE.match(text)
     front = m.group(0) if m else ""
     rest = text[len(front):]
-    callouts = "\n".join(c.group(0) for c in LINKS_RE.finditer(rest))
-    return front, LINKS_RE.sub("\n\n", AUTO_RE.sub("\n\n", rest)), callouts
+    callouts = "\n".join(c.group(0) for c in tool_blocks(LINKS_RE, rest))
+    return front, cut_blocks(LINKS_RE, cut_blocks(AUTO_RE, rest)[0])[0], callouts
 
 
 def front_keys(front):
@@ -1464,11 +1561,10 @@ def swap_front(front, tok, new_id, keys):
 
 def map_body(body, pattern, repl):
     """본문에서 코드(``` 블록과 ` ` 안)를 뺀 곳에만 pattern 을 repl 로 바꾼다. build가 ID를 찾는 범위와 같다."""
-    out, in_fence = [], False
+    out, fence = [], None
     for line in body.split("\n"):
-        if FENCE_RE.match(line):
-            in_fence = not in_fence
-        elif not in_fence:
+        hit, fence = fence_next(line, fence)
+        if not hit and fence is None:
             parts = CODE_SPAN_RE.split(line)
             for j in range(0, len(parts), 2):
                 parts[j] = pattern.sub(repl, parts[j])
@@ -1561,7 +1657,8 @@ def plan_renumber(docs, target, new_id):
         for path in files:
             name = os.path.basename(path)
             stem, ext = os.path.splitext(name)
-            if nfc(stem) == old_stem:
+            # 번호가 남는 문서가 다른 폴더에 같은 이름으로 있을 수 있다. 그것은 첨부가 아니므로 옮기지 않는다
+            if nfc(stem) == old_stem and (path_key(path) == r_key or path_key(path) not in by_key):
                 moves.append((path, os.path.join(os.path.dirname(path), new_stem + ext)))
                 pairs += [p for p in name_pairs(name, new_stem + ext) if p not in pairs]
         moves.sort(key=lambda move: path_key(move[0]) != r_key)   # 문서가 맨 앞에 오게
@@ -1857,8 +1954,16 @@ if __name__ == "__main__":
     try:
         code = main(sys.argv)
         sys.stdout.flush()
-    except BrokenPipeError:
-        # 출력을 head 등으로 잘라 받은 경우. 파일 작업은 이미 끝났다.
+    except OSError as e:
+        # 출력을 head 등으로 잘라 받은 경우. 파일 작업은 이미 끝났다. 윈도우에서는 BrokenPipeError 가 아니라
+        # 다른 OSError 로 오므로, 출력이 정말 막혔는지 한 번 더 써 보고 가린다. 막힌 것이 아니면 다른 오류다.
+        if not isinstance(e, BrokenPipeError):
+            try:
+                sys.stdout.flush()
+            except OSError:
+                pass
+            else:
+                raise
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         code = 0
     sys.exit(code)
