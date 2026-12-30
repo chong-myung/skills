@@ -86,9 +86,10 @@ LINK_FOLD = 12   # 연결된 문서가 이보다 많으면 연결 표를 접어 
 STATUS_CLASS = {"초안": "draft", "검토중": "review", "확정": "done", "폐기": "dropped"}
 # 아래 네 값은 dashboard.py도 가져다 쓴다
 PRIORITIES = ["상", "중", "하"]   # 요구사항의 우선순위
-CONFIRMED = "확정"               # 이 상태의 문서에 열린 미결 사항이 남아 있으면 check가 경고한다
+CONFIRMED = "확정"               # 이 상태의 문서에 열린 미결 사항이나 확인받지 않은 가정이 남아 있으면 check가 경고한다
 DROPPED = "폐기"                 # 더 쓰지 않는 문서의 상태. 대시보드 집계에서 뺀다
 OPEN = "열림"                    # 미결 사항 표의 상태 칸에서 아직 답이 없다는 값
+ASSUMED = "가정"                 # 같은 칸에서, 추정한 답으로 문서를 썼고 아직 확인받지 않았다는 값
 DASHBOARD_FILE = "DASHBOARD.md"  # dashboard.py가 만드는 파일
 STALE_AFTER = 60                 # 초. 대시보드를 만들고 이보다 더 지나서 고친 문서가 있으면 대시보드가 낡았다고 본다
 GENERATED = ("INDEX.md", "TRACE.md", DASHBOARD_FILE, "WBS.md")   # 도구가 통째로 다시 만드는 파일 (위키 폴더 바로 아래)
@@ -781,6 +782,11 @@ def open_questions(body):
     return [r for r in table_rows(section(body, "미결 사항")) if len(r) > 1 and r[-1] == OPEN and filled(r[1])]
 
 
+def assumed_questions(body):
+    """"미결 사항" 표에서 질문이 적혀 있고 마지막 칸(상태)이 '가정'인 줄. 추정한 답으로 썼고 확인받지 않은 것이다."""
+    return [r for r in table_rows(section(body, "미결 사항")) if len(r) > 1 and r[-1] == ASSUMED and filled(r[1])]
+
+
 # ---------------------------------------------------------------- 분석
 
 class Report:
@@ -850,6 +856,10 @@ def analyze(cfg, types):
             if still_open:
                 report.warn(d.rel, "상태가 '%s'인데 열린 미결 사항이 %d건 있습니다. 답을 반영해 닫거나 상태를 되돌립니다."
                             % (CONFIRMED, still_open))
+            assumed = len(assumed_questions(d.body))
+            if assumed:
+                report.warn(d.rel, "상태가 '%s'인데 확인받지 않은 가정이 %d건 있습니다(미결 사항 표의 상태 '%s'). "
+                                   "확인받아 닫거나 상태를 되돌립니다." % (CONFIRMED, assumed, ASSUMED))
         # 일정: start와 end는 YYYY-MM-DD로 둘 다 적고, end가 start보다 앞서면 안 된다
         span = {}
         for key in ("start", "end"):

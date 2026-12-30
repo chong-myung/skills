@@ -9,7 +9,7 @@ wikidocs 플러그인의 skills/wiki-docs/scripts/ 에서 실행한다(같은 �
 
 읽는 것
   - 머리말: id, title, status, priority, type(기능/비기능), category(여러 개), parent
-  - 본문: "미결 사항" 표(상태가 '열림'인 줄), "수용 기준" 표(☐ 미확인, ☑ 확인),
+  - 본문: "미결 사항" 표(상태가 '열림'인 줄과 '가정'인 줄), "수용 기준" 표(☐ 미확인, ☑ 확인),
     의사결정 문서의 "> **결정:**" 줄
   - 문서 사이의 연결: wiki.py가 계산한 것을 그대로 쓴다
   - 요구사항 일정(start, end)은 읽지 않는다. WBS.md 안의 Dataview 블록이 옵시디언에서 바로 읽어 그린다
@@ -323,6 +323,8 @@ def prepare(docs):
         d.mtime = os.path.getmtime(d.path)
         # 열린 미결 사항: 질문이 적혀 있고 마지막 열이 '열림'인 줄
         d.open_q = wiki.open_questions(d.body)
+        # 확인할 가정: 같은 표에서 마지막 열이 '가정'인 줄 (추정한 답으로 썼고 확인받지 않은 것)
+        d.assumed_q = wiki.assumed_questions(d.body)
         # 수용 기준: 기준이 적혀 있는 줄만 센다 (☐ 미확인, ☑ 확인)
         ac = [r for r in table_rows(section(d.body, '수용 기준')) if len(r) > 1 and filled(r[1])]
         d.ac_total = sum(1 for r in ac if '☐' in r[-1] or '☑' in r[-1])
@@ -377,6 +379,7 @@ def build_dashboard(cfg, types, docs, index):
         return wiki.reach(index, d, prefix, live=True)
 
     open_total = sum(len(d.open_q) for d in live)
+    assumed_total = sum(len(d.assumed_q) for d in live)
     ac_total = sum(d.ac_total for d in live)
     ac_done = sum(d.ac_done for d in live)
     confirmed = sum(1 for d in live if d.status == CONFIRMED)
@@ -406,6 +409,7 @@ def build_dashboard(cfg, types, docs, index):
             '> - **%d** 문서' % len(live) + (' · 폐기 %d건은 뺌' % dropped if dropped else ''),
             '> - **%d** 확정 · %s' % (confirmed, pct(confirmed, len(live))),
             '> - **%d** 열린 미결' % open_total,
+            '> - **%d** 확인할 가정' % assumed_total,
             '> - **%d / %d** 수용 기준 확인 · %s' % (ac_done, ac_total, pct(ac_done, ac_total)),
             '> - **%d / %d** 하위로 나눈 요구사항' % (len(split), len(tops)),
             '> - **%d / %d** 화면이 연결된 요구사항' % (with_screen, len(leaves)), '']
@@ -506,10 +510,14 @@ def build_dashboard(cfg, types, docs, index):
                 '![[%s#%s]]' % (base_ref, BOARD_VIEW), '']
 
     # 8. 미결이 많은 문서
-    top = sorted([d for d in live if d.open_q], key=lambda d: (-len(d.open_q), d.id))[:10]
+    top = sorted([d for d in live if d.open_q or d.assumed_q],
+                 key=lambda d: (-len(d.open_q), -len(d.assumed_q), d.id))[:10]
     if top:
-        out += ['## 미결이 많은 문서', '', '| 문서 | 열린&nbsp;미결 | 첫 질문 |', '|---|---|---|']
-        out += ['| %s | %d | %s |' % (named(d), len(d.open_q), linkify(d.open_q[0][1], by_id)) for d in top]
+        out += ['## 미결이 많은 문서', '',
+                '열린 미결은 답이 없는 질문, 확인할 가정은 추정한 답으로 문서를 쓰고 아직 확인받지 않은 질문이다(미결 사항 표의 상태 `가정`).', '',
+                '| 문서 | 열린&nbsp;미결 | 확인할&nbsp;가정 | 첫 질문 |', '|---|---|---|---|']
+        out += ['| %s | %d | %d | %s |' % (named(d), len(d.open_q), len(d.assumed_q),
+                                          linkify((d.open_q or d.assumed_q)[0][1], by_id)) for d in top]
         out.append('')
 
     # 9. 최근 수정

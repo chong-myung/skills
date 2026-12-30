@@ -214,6 +214,25 @@ class BuildTest(WikiCase):
         self.assertIn("우선순위(priority) '높음'는 상 / 중 / 하 가운데 하나가 아닙니다", out)
         self.assertIn("상태가 '확정'인데 열린 미결 사항이 1건 있습니다", out)
 
+    def test_assumed_question_blocks_confirmed_and_is_counted_apart_from_open(self):
+        req = self.new('REQ', '회원가입', '--category', '회원')
+        row = '| 1 | 인증 메일의 유효 시간은? | | 30분으로 보았다 | 가정 |'
+        write(req, read(req).replace(EMPTY_QUESTION, row))
+        page = self.dashboard()
+        self.assertIn('> - **0** 열린 미결\n', page)                  # 가정은 열린 미결로 세지 않는다
+        self.assertIn('> - **1** 확인할 가정\n', page)
+        self.assertIn('| 0 | 1 | 인증 메일의 유효 시간은? |', page)   # 미결이 많은 문서 표에도 나온다
+        code, out = self.wiki('check')
+        self.assertNotIn('확인받지 않은 가정', out)                    # 초안에서는 경고하지 않는다
+        write(req, read(req).replace('status: 초안', 'status: 확정'))
+        code, out = self.wiki('check')
+        self.assertEqual(code, 0, out)
+        self.assertIn("상태가 '확정'인데 확인받지 않은 가정이 1건 있습니다", out)
+        self.assertNotIn('열린 미결 사항이', out)
+        write(req, read(req).replace('| 가정 |', '| 닫힘 |'))
+        code, out = self.wiki('check')
+        self.assertNotIn('확인받지 않은 가정', out)
+
     def test_check_warns_when_the_embedded_mockup_file_is_missing(self):
         scr = self.new('SCR', '회원가입 화면', '--category', '회원')
         self.edit(scr, '## 항목\n', '### 시안\n\n```html-embed\n시험/첨부/시안/SCR-001_회원가입-화면.html\n1200\n```\n\n## 항목\n')
@@ -842,7 +861,7 @@ class ArenaTest(unittest.TestCase):
         for old, new in (('<a href="SCR-000_다른-화면.html">SCR-000 다른 화면</a>', 'SCR-002 다른 화면'),
                          ('SCR-000 화면 이름', 'SCR-001 주문 화면'), ('화면 이름', '주문 화면'), ('2000-01-01', '2026-12-21'),
                          ('메시지 표의 문구를 그대로 적는다.', '수량을 확인해 주세요.'), ('영역 이름', '주문 정보'),
-                         ('필수 입력 항목', '수량'), ('항목 표의 설명 칸.', '1개 이상'), ('오류가 나는 경우 보기', '오류 보기'),
+                         ('필수 입력 항목', '수량'), ('메시지 표의 도움말 문구.', '1개 이상'), ('오류가 나는 경우 보기', '오류 보기'),
                          ('처음 연 모습을 한 줄로.', '주문 화면을 연 모습.'), ('무엇을 해서 무엇이 달라졌는지 한 줄로.', '수량을 비우고 눌렀다.'),
                          ('끝난 뒤의 모습을 한 줄로.', '주문이 끝났다.'), ('이 항목이 어떻게 움직이는지 적는다.', '한 번에 하나만 고른다.')):
             self.assertIn(old, text)
